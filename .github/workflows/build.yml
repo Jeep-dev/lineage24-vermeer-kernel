@@ -1,0 +1,65 @@
+name: Build LineageOS 24.0 Vermeer Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_sukisu:
+        description: "Built-in SukiSU-Nova"
+        type: boolean
+        default: true
+      enable_susfs:
+        description: "Enable SUSFS"
+        type: boolean
+        default: true
+      enable_droidspaces:
+        description: "Enable DroidSpaces"
+        type: boolean
+        default: true
+      lto_mode:
+        description: "Clang LTO mode"
+        type: choice
+        options:
+          - thin
+          - full
+        default: thin
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache cpio curl dwarves flex git kmod libelf-dev libssl-dev lz4 python3 rsync unzip zip zstd
+      - uses: actions/cache@v4
+        with:
+          path: toolchains
+          key: vermeer-l24-tools-v1
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: vermeer-l24-ccache-${{ inputs.lto_mode }}-${{ github.run_id }}
+          restore-keys: |
+            vermeer-l24-ccache-${{ inputs.lto_mode }}-
+            vermeer-l24-ccache-
+      - name: Build kernel
+        env:
+          ENABLE_SUKISU: ${{ inputs.enable_sukisu }}
+          ENABLE_SUSFS: ${{ inputs.enable_susfs }}
+          ENABLE_DROIDSPACES: ${{ inputs.enable_droidspaces }}
+          LTO_MODE: ${{ inputs.lto_mode }}
+        run: bash scripts/build_kernel.sh
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-rejects
+          path: rejects/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lineage24-vermeer-5.15.223-kernel
+          path: dist/
+          compression-level: 6
