@@ -75,7 +75,13 @@ if [ "$ENABLE_SUKISU" = "true" ] && [ "$ENABLE_SUSFS" = "true" ]; then
   bash "$WORKSPACE/gki_helper/scripts/susfs_fixes/apply.sh"
 
   cd "$KERNEL_ROOT/common"
-  REJS=$(find . -type f -name '*.rej' | sort || true)
+  REJS=$(find . -type f -name '*.rej' | sed "s|^\\./||" | while IFS= read -r r; do
+    if git ls-files --error-unmatch -- "$r" >/dev/null 2>&1 && git diff --quiet -- "$r" 2>/dev/null; then
+      echo "Skipping upstream tracked .rej: $r" >&2
+      continue
+    fi
+    echo "$r"
+  done | sort || true)
   if [ -n "$REJS" ]; then
     echo "::error::SUSFS patch produced .rej files:"
     echo "$REJS"
@@ -92,7 +98,13 @@ fi
 if [ "$ENABLE_DROIDSPACES" = "true" ]; then
   cd "$KERNEL_ROOT/common"
   patch -p1 < "$WORKSPACE/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI/below-kernel-6.12/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch"
-  REJS=$(find . -type f -name '*.rej' | sort || true)
+  REJS=$(find . -type f -name '*.rej' | sed "s|^\\./||" | while IFS= read -r r; do
+    if git ls-files --error-unmatch -- "$r" >/dev/null 2>&1 && git diff --quiet -- "$r" 2>/dev/null; then
+      echo "Skipping upstream tracked .rej: $r" >&2
+      continue
+    fi
+    echo "$r"
+  done | sort || true)
   if [ -n "$REJS" ]; then
     echo "::error::DroidSpaces patch produced .rej files:"
     echo "$REJS"
